@@ -1,15 +1,428 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-	<meta charset="UTF-8">
-	<meta http-equiv="X-UA-Compatible" content="IE=edge">
-	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<title>Welcome</title>
-	<link rel="stylesheet" href="styles.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wnsty's Diaper Finder</title>
+<style>
+  :root {
+    --bg: #f6f5f2;
+    --surface: #ffffff;
+    --text: #1d1c1a;
+    --muted: #6b6862;
+    --line: #e4e1db;
+    --accent: #3b6ea5;
+    --accent-soft: #e3ecf6;
+    --good: #2f7a4b;
+    --good-soft: #e1f1e6;
+    --bad: #a23b3b;
+    --fit: #fff6d9;
+    --radius: 12px;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151514;
+      --surface: #1f1e1c;
+      --text: #ecebe8;
+      --muted: #9c9891;
+      --line: #34322f;
+      --accent: #7fb0e3;
+      --accent-soft: #233447;
+      --good: #6cc48d;
+      --good-soft: #1f3528;
+      --bad: #e07c7c;
+      --fit: #3a3320;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 0 16px; }
+
+  header { padding-block: 28px 12px; }
+  h1 { margin: 0; font-size: 1.6rem; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); margin: 4px 0 0; font-size: 0.9rem; }
+
+  .controls {
+    position: sticky; top: 0; z-index: 5;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+    padding-block: 12px;
+  }
+  .controls .wrap { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; }
+  .field { display: flex; flex-direction: column; gap: 3px; }
+  .field > span { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  input, select {
+    font: inherit; color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--line); border-radius: 8px;
+    padding: 6px 9px; min-height: 36px;
+  }
+  input[type=search] { width: 200px; }
+  .waist { display: flex; gap: 4px; }
+  .waist input { width: 90px; }
+  td.muted { color: var(--muted); }
+  label.check { display: flex; gap: 6px; align-items: center; min-height: 36px; cursor: pointer; }
+  .count { margin-left: auto; color: var(--muted); font-size: 0.9rem; align-self: center; }
+
+  main { padding-block: 20px 48px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 18px; }
+  @media (max-width: 420px) { .grid { grid-template-columns: 1fr; } input[type=search] { width: 100%; } }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  .card-head { display: flex; gap: 14px; padding: 14px; }
+  .thumb {
+    width: 96px; height: 96px; flex: none;
+    border-radius: 8px; background: var(--bg);
+    object-fit: contain;
+  }
+  .card h2 { margin: 0; font-size: 1.1rem; line-height: 1.25; }
+  .card h2 a { color: inherit; text-decoration: none; }
+  .card h2 a:hover { text-decoration: underline; }
+  .brand { color: var(--muted); font-size: 0.85rem; }
+  .store { color: var(--muted); font-size: 0.8rem; }
+  .store a { color: var(--accent); text-decoration: none; }
+  .store a:hover { text-decoration: underline; }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+  .chip {
+    font-size: 0.75rem; padding: 2px 8px; border-radius: 99px;
+    background: var(--accent-soft); color: var(--accent);
+    white-space: nowrap;
+  }
+  .chip.est { border: 1px dashed currentColor; cursor: help; }
+  .chip.sale { background: var(--good-soft); color: var(--good); font-weight: 600; }
+  .was { color: var(--muted); text-decoration: line-through; font-size: 0.8rem; margin-left: 4px; }
+  .off { color: var(--good); font-size: 0.75rem; font-weight: 600; margin-left: 3px; }
+
+  .score { margin-left: auto; text-align: right; flex: none; min-width: 72px; }
+  .score-num { font-size: 1.35rem; font-weight: 650; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .score-unit { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .score-bar { height: 4px; border-radius: 2px; background: var(--line); margin-top: 6px; overflow: hidden; }
+  .score-bar > span { display: block; height: 100%; background: var(--good); border-radius: 2px; }
+  .score.top .score-num { color: var(--good); }
+  .score.none .score-num { color: var(--muted); font-weight: 400; }
+
+  /* Pack options for the shopper's size: one full-width link per pack. */
+  .opts { border-top: 1px solid var(--line); }
+  .opt {
+    display: flex; align-items: baseline; gap: 12px;
+    padding: 10px 14px; min-height: 44px;
+    color: inherit; text-decoration: none;
+  }
+  .opt + .opt { border-top: 1px solid var(--line); }
+  .opt:hover { background: var(--bg); }
+  .opt-each { font-size: 1.1rem; font-weight: 650; font-variant-numeric: tabular-nums; min-width: 5.5em; }
+  .opt-each small { font-size: 0.75rem; font-weight: 400; color: var(--muted); }
+  .opt.top .opt-each { color: var(--good); }
+  .opt-pack { color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+  .opt-go { margin-left: auto; color: var(--accent); font-size: 0.85rem; white-space: nowrap; }
+  .opt.oos .opt-each { color: var(--muted); font-weight: 400; }
+  .oos-tag { color: var(--bad); }
+  .delta { font-size: 0.75rem; margin-left: 4px; }
+  .delta.down { color: var(--good); }
+  .delta.up { color: var(--bad); }
+  .waist-note { margin: 0 0 14px; padding: 10px 14px; border-radius: var(--radius); background: var(--accent-soft); color: var(--accent); font-size: 0.9rem; }
+
+  .empty, .error { text-align: center; color: var(--muted); padding: 60px 0; }
+  footer { color: var(--muted); font-size: 0.8rem; padding-bottom: 30px; }
+</style>
 </head>
 <body>
-	<h1>Welcome</h1>
-	<p>This page is under construction</p>
-	<a href="padding-comparison.html">Compare Padding</a>
+<header class="wrap">
+  <h1>Wnsty's Diaper Finder</h1>
+  <p class="sub" id="sub">Loading…</p>
+</header>
+
+<div class="controls">
+  <div class="wrap">
+    <label class="field"><span>Search</span>
+      <input type="search" id="q" placeholder="Name, brand or store">
+    </label>
+    <div class="field"><span>Your waist / hips</span>
+      <div class="waist">
+        <input type="number" id="waist" min="10" max="200" step="0.5" placeholder="e.g. 34" aria-label="Waist measurement">
+        <select id="unit" aria-label="Unit"><option value="in">in</option><option value="cm">cm</option></select>
+      </div>
+    </div>
+    <label class="field"><span>Backing</span>
+      <select id="backing"><option value="">Any</option><option value="plastic">Plastic</option><option value="cloth">Cloth</option></select>
+    </label>
+    <label class="field"><span>Tapes</span>
+      <select id="tapes"><option value="">Any</option></select>
+    </label>
+    <label class="field"><span>Sort</span>
+      <select id="sort">
+        <option value="per_unit">Price per diaper</option>
+        <option value="value">Value (ml per $)</option>
+        <option value="capacity">Capacity</option>
+        <option value="name">Name</option>
+        <option value="newest">Newest</option>
+      </select>
+    </label>
+    <label class="check"><input type="checkbox" id="instock"> In stock only</label>
+    <label class="check"><input type="checkbox" id="sale"> On sale</label>
+    <span class="count" id="count"></span>
+  </div>
+</div>
+
+<main class="wrap">
+  <p class="waist-note" id="waist-note" hidden>Enter your waist or hip measurement to see prices for your size.</p>
+  <div class="grid" id="grid"></div>
+</main>
+<footer class="wrap" id="footer"></footer>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const CM = 2.54;
+  let products = [];
+
+  const money = (v, cur) => v == null ? "—" :
+    new Intl.NumberFormat(undefined, { style: "currency", currency: cur || "USD" }).format(v);
+
+  const fmtWaist = (w, unit) => {
+    if (!w) return "—";
+    // Estimated ranges (low-confidence overrides) get a "?" like other estimates.
+    const q = w.estimated ? "?" : "";
+    if (unit === w.unit) return `${w.low}–${w.high} ${unit}${q}`;
+    const f = unit === "cm" ? CM : 1 / CM;
+    const r = (n) => Math.round(n * f);
+    return `${r(w.low)}–${r(w.high)} ${unit}${q}`;
+  };
+
+  // Previous distinct price from the history log, if the price has changed.
+  const lastChange = (o) => {
+    const prices = o.history.map((h) => h[1]).filter((p) => p != null);
+    for (let i = prices.length - 2; i >= 0; i--) {
+      if (prices[i] !== o.price) return prices[i];
+    }
+    return null;
+  };
+
+  const pctOff = (o) => Math.round((1 - o.price / o.was) * 100);
+
+  const waistIn = () => {
+    const v = parseFloat($("waist").value);
+    if (!isFinite(v) || v <= 0) return null;
+    return $("unit").value === "cm" ? v / CM : v;
+  };
+
+  const fits = (size, w) => w != null && size.waist_in && w >= size.waist_in[0] && w <= size.waist_in[1];
+
+  // ---- purchase planning -------------------------------------------------
+  // Cost of k packs at `price` each, with quantity tiers applied per group,
+  // largest group first (e.g. 12 packs = one group of 8 + one group of 4).
+  const packCost = (price, k, tiers) => {
+    let total = 0, left = k;
+    for (const [q, pct] of tiers) {
+      const groups = Math.floor(left / q);
+      total += groups * q * price * (1 - pct / 100);
+      left -= groups * q;
+    }
+    return total + left * price;
+  };
+
+  // The pack count (1 pack or any quantity-discount tier) with the lowest
+  // per-diaper price for one offer.
+  const planOffer = (o) => {
+    if (!o.units || o.price == null) return null;
+    let best = null;
+    for (const k of [1, ...o.tiers.map((t) => t[0])]) {
+      const total = packCost(o.price, k, o.tiers);
+      if (!best || total / k < best.total / best.k - 1e-9) best = { o, k, total };
+    }
+    best.each = best.total / (best.k * o.units);
+    return best;
+  };
+
+  // Best per-diaper deal for one size: in-stock first, then cheapest.
+  const planSize = (s, inStock) => {
+    const plans = s.offers.filter((o) => !inStock || o.in_stock).map(planOffer).filter(Boolean);
+    plans.sort((a, b) => (b.o.in_stock - a.o.in_stock) || (a.each - b.each) || (a.total - b.total));
+    return plans[0] || null;
+  };
+
+  const bestEach = (p, w, inStock) => {
+    let best = Infinity;
+    for (const s of p.sizes) {
+      if (w != null && !fits(s, w)) continue;
+      const pl = planSize(s, inStock);
+      if (pl && pl.each < best) best = pl.each;
+    }
+    return best;
+  };
+
+  // Value score: ml of capacity per dollar at the best per-diaper price,
+  // among the sizes/offers the filters allow.
+  const valueScore = (p, w, inStock) => {
+    const per = bestEach(p, w, inStock);
+    return p.capacity_ml && isFinite(per) && per > 0 ? p.capacity_ml / per : null;
+  };
+
+  function render() {
+    const q = $("q").value.trim().toLowerCase();
+    const w = waistIn();
+    const backing = $("backing").value;
+    const tapes = $("tapes").value;
+    const inStock = $("instock").checked;
+    const saleOnly = $("sale").checked;
+    const unit = $("unit").value === "cm" ? "cm" : "in";
+
+    let list = products.filter((p) => {
+      if (p.status !== "active") return false;
+      if (saleOnly && !p.on_sale) return false;
+      if (q && !`${p.name} ${p.brand} ${p.store || ""}`.toLowerCase().includes(q)) return false;
+      if (backing && p.backing !== backing) return false;
+      if (tapes && String(p.tapes) !== tapes) return false;
+      const sizes = p.sizes.filter((s) => (w == null || fits(s, w)) &&
+        (!inStock || s.offers.some((o) => o.in_stock)));
+      return sizes.length > 0;
+    });
+
+    const sorts = {
+      per_unit: (p) => bestEach(p, w, inStock),
+      value: (p) => -(valueScore(p, w, inStock) ?? -Infinity),
+      capacity: (p) => -(p.capacity_ml ?? -Infinity),
+      name: (p) => p.name.toLowerCase(),
+      newest: (p) => -Date.parse(p.first_seen || 0),
+    };
+    const key = sorts[$("sort").value] || sorts.per_unit;
+    list.sort((a, b) => { const x = key(a), y = key(b); return x < y ? -1 : x > y ? 1 : a.name.localeCompare(b.name); });
+
+    $("waist-note").hidden = w != null;
+    $("count").textContent = `${list.length} of ${products.filter((p) => p.status === "active").length}`;
+    if (!list.length) {
+      $("grid").innerHTML = `<p class="empty">Nothing matches. Try loosening a filter.</p>`;
+      return;
+    }
+    const topScore = Math.max(0, ...list.map((p) => valueScore(p, w, inStock) ?? 0));
+    $("grid").innerHTML = list.map((p) => card(p, w, unit, inStock, topScore)).join("");
+  }
+
+  function scoreBlock(score, topScore, estimated) {
+    if (score == null) {
+      return `<div class="score none" title="No capacity figure for this diaper">
+        <div class="score-num">—</div><div class="score-unit">ml per $</div></div>`;
+    }
+    const pct = topScore ? Math.round((score / topScore) * 100) : 0;
+    const note = estimated ? " (based on an estimated capacity)" : "";
+    return `<div class="score${pct === 100 ? " top" : ""}" title="${pct}% of the best value shown${note}">
+      <div class="score-num">${Math.round(score).toLocaleString()}${estimated ? "?" : ""}</div>
+      <div class="score-unit">ml per $</div>
+      <div class="score-bar"><span style="width:${pct}%"></span></div>
+    </div>`;
+  }
+
+  function card(p, w, unit, inStock, topScore) {
+    const maxOff = Math.max(0, ...p.sizes.flatMap((s) => s.offers.map((o) => o.was ? pctOff(o) : 0)));
+    const maxBulk = Math.max(0, ...p.sizes.flatMap((s) => s.offers.flatMap((o) => o.tiers.map((t) => t[1]))));
+    // Estimated values (educated guesses from data/overrides.json) get a "?" and a dashed chip.
+    const est = (field) => (p.estimated || []).includes(field);
+    const chip = (field, text) => est(field)
+      ? `<span class="chip est" title="Estimate: the retailer doesn't state this">${esc(text)}?</span>`
+      : `<span class="chip">${esc(text)}</span>`;
+    const chips = [
+      maxOff && `<span class="chip sale">Sale · up to ${maxOff}% off</span>`,
+      maxBulk && `<span class="chip sale" title="Quantity discount when buying several packs, applied in the cart">Multi-pack up to ${maxBulk}% off</span>`,
+      p.backing != null && chip("backing", `${p.backing} backed`),
+      p.tapes != null && chip("tapes", `${p.tapes} tapes`),
+      p.capacity_ml != null && chip("capacity_ml", `${p.capacity_ml.toLocaleString()} ml`),
+    ].filter(Boolean).join("");
+
+    // Sizes that fit the shopper (all sizes until a waist is entered).
+    const sizes = p.sizes.filter((s) => w == null || fits(s, w));
+    const labelSize = w != null && sizes.length > 1;
+    // Best offer per pack count across those sizes: in stock first, then cheapest.
+    const byUnits = new Map();
+    for (const s of sizes) for (const o of s.offers) {
+      if (!o.units || o.price == null || (inStock && !o.in_stock)) continue;
+      const cur = byUnits.get(o.units);
+      if (!cur || o.in_stock > cur.o.in_stock || (o.in_stock === cur.o.in_stock && o.price < cur.o.price)) byUnits.set(o.units, { o, s });
+    }
+    const opts = [...byUnits.values()]
+      .sort((a, b) => (a.o.price / a.o.units - b.o.price / b.o.units) || (a.o.units - b.o.units));
+    // Cheapest in-stock pack per diaper gets highlighted.
+    const cheapest = opts.filter((x) => x.o.in_stock)
+      .reduce((m, x) => (!m || x.o.price / x.o.units < m.o.price / m.o.units ? x : m), null);
+    const rows = opts.map((x) => { const { o, s } = x;
+      const cur = o.currency;
+      const prev = lastChange(o);
+      const delta = prev == null ? "" :
+        `<span class="delta ${o.price < prev ? "down" : "up"}" title="pack price was ${esc(money(prev, cur))}">${o.price < prev ? "▼" : "▲"}</span>`;
+      const extra = [labelSize && `size ${esc(s.label)}`, !o.in_stock && `<span class="oos-tag">sold out</span>`].filter(Boolean).join(" · ");
+      return `<a class="opt${x === cheapest ? " top" : ""}${o.in_stock ? "" : " oos"}" href="${esc(o.url)}" target="_blank" rel="noopener" title="${esc(o.label)}">
+        <span class="opt-each">${esc(money(o.price / o.units, cur))}<small> / diaper</small></span>
+        <span class="opt-pack">${o.units} for ${esc(money(o.price, cur))}${o.was ? `<span class="was">${esc(money(o.was, cur))}</span>` : ""}${delta}${extra ? ` · ${extra}` : ""}</span>
+        <span class="opt-go">View ›</span>
+      </a>`;
+    }).join("");
+
+    return `<article class="card">
+      <div class="card-head">
+        ${p.image ? `<img class="thumb" src="${esc(p.image + (p.image.includes("?") ? "&" : "?") + "width=200")}" alt="" loading="lazy">` : `<div class="thumb"></div>`}
+        <div>
+          <h2><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.name)}</a></h2>
+          <div class="brand">${esc(p.brand)}</div>
+          ${p.store ? `<div class="store">Sold by <a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.store)}</a></div>` : ""}
+          <div class="chips">${chips}</div>
+        </div>
+        ${scoreBlock(valueScore(p, w, inStock), topScore, (p.estimated || []).includes("capacity_ml"))}
+      </div>
+      <div class="opts">${rows}</div>
+    </article>`;
+  }
+
+  async function load() {
+    try {
+      const res = await fetch("products.json", { cache: "no-cache" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      products = data.products || [];
+      const brands = new Set(products.map((p) => p.brand));
+      $("sub").textContent = `${products.filter((p) => p.status === "active").length} diapers from ${brands.size} brand${brands.size === 1 ? "" : "s"}.`;
+      $("footer").textContent = `Data updated ${new Date(data.generated_at).toLocaleString()}.`;
+      const tapeOpts = [...new Set(products.map((p) => p.tapes).filter((t) => t != null))].sort((a, b) => a - b);
+      $("tapes").insertAdjacentHTML("beforeend", tapeOpts.map((t) => `<option value="${t}">${t}</option>`).join(""));
+      try {
+        const saved = JSON.parse(localStorage.getItem("wnsty-filters") || "{}");
+        for (const [k, v] of Object.entries(saved)) {
+          const el = $(k); if (!el) continue;
+          if (el.type === "checkbox") el.checked = v; else el.value = v;
+        }
+      } catch {}
+      render();
+    } catch (e) {
+      $("sub").textContent = "";
+      $("grid").innerHTML = `<p class="error">Couldn't load products.json (${esc(e.message)}).<br>Serve this folder over HTTP, e.g. <code>python3 -m http.server -d site</code>.</p>`;
+    }
+  }
+
+  const ids = ["q", "waist", "unit", "backing", "tapes", "sort", "instock", "sale"];
+  for (const id of ids) {
+    $(id).addEventListener("input", () => {
+      render();
+      try {
+        localStorage.setItem("wnsty-filters", JSON.stringify(Object.fromEntries(ids.map((i) => {
+          const el = $(i); return [i, el.type === "checkbox" ? el.checked : el.value];
+        }))));
+      } catch {}
+    });
+  }
+  load();
+})();
+</script>
 </body>
 </html>
